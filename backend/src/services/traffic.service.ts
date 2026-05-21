@@ -5,7 +5,6 @@ import {
   listZones,
   updateZoneDensity
 } from '../models/traffic-zone.model.js';
-import { TrafficLevel, type TrafficLevelValue } from '../shared/enums/index.js';
 import { notFound } from '../shared/errors.js';
 import { emitRealtime } from '../sockets/realtime.js';
 import { validate } from '../validators/common.validator.js';
@@ -15,18 +14,7 @@ import {
   type CreateTrafficZoneInput,
   type UpdateTrafficDensityInput
 } from '../validators/traffic.validator.js';
-
-export function classifyDensity(density: number): TrafficLevelValue {
-  if (density >= 70) {
-    return TrafficLevel.HIGH;
-  }
-
-  if (density >= 40) {
-    return TrafficLevel.MEDIUM;
-  }
-
-  return TrafficLevel.LOW;
-}
+import { classifyDensity } from './traffic-level.service.js';
 
 export async function addTrafficZone(input: CreateTrafficZoneInput) {
   const data = validate(createTrafficZoneSchema, input);

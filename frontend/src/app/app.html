@@ -1,0 +1,335 @@
+@if (!api.token()) {
+  <main class="auth-shell">
+    <section class="auth-copy">
+      <span class="eyebrow">Urban Traffic GraphQL</span>
+      <h1>Supervision intelligente du trafic urbain</h1>
+      <p>Vehicules, densite, incidents et alertes temps reel dans une interface Angular + PrimeNG.</p>
+      <div class="auth-metrics">
+        <span>JWT</span>
+        <span>PostgreSQL</span>
+        <span>WebSocket</span>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <p-tabs value="login">
+        <p-tablist>
+          <p-tab value="login">Connexion</p-tab>
+          <p-tab value="register">Inscription</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+          <p-tabpanel value="login">
+            <form [formGroup]="loginForm" (ngSubmit)="login()" class="form-grid">
+              <label>
+                Email
+                <input pInputText formControlName="email" />
+              </label>
+              <label>
+                Mot de passe
+                <p-password formControlName="password" [feedback]="false" [toggleMask]="true" />
+              </label>
+              <p-button type="submit" icon="pi pi-sign-in" label="Entrer" [loading]="loading" />
+            </form>
+          </p-tabpanel>
+          <p-tabpanel value="register">
+            <form [formGroup]="registerForm" (ngSubmit)="register()" class="form-grid">
+              <label>
+                Nom
+                <input pInputText formControlName="name" />
+              </label>
+              <label>
+                Email
+                <input pInputText formControlName="email" />
+              </label>
+              <label>
+                Mot de passe
+                <p-password formControlName="password" [feedback]="false" [toggleMask]="true" />
+              </label>
+              <label>
+                Role
+                <p-select [options]="roleOptions" formControlName="role" appendTo="body" panelStyleClass="app-select-panel" />
+              </label>
+              <p-button type="submit" icon="pi pi-user-plus" label="Creer" [loading]="loading" />
+            </form>
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
+      @if (error) {
+        <p class="message error">{{ error }}</p>
+      }
+    </section>
+  </main>
+} @else {
+  <main class="dashboard-shell">
+    <aside class="sidebar">
+      <div>
+        <span class="logo-mark">UT</span>
+        <h2>Traffic Ops</h2>
+        <p>{{ api.user()?.name }}</p>
+      </div>
+      <nav>
+        <button pButton icon="pi pi-chart-line" label="Overview" [text]="true" (click)="activeTab = 'overview'"></button>
+        <button pButton icon="pi pi-car" label="Vehicules" [text]="true" (click)="activeTab = 'vehicles'"></button>
+        <button pButton icon="pi pi-map-marker" label="Trafic" [text]="true" (click)="activeTab = 'traffic'"></button>
+        <button pButton icon="pi pi-exclamation-triangle" label="Incidents" [text]="true" (click)="activeTab = 'incidents'"></button>
+        <button pButton icon="pi pi-bell" label="Notifications" [text]="true" (click)="activeTab = 'notifications'"></button>
+      </nav>
+      <button pButton icon="pi pi-sign-out" label="Quitter" severity="secondary" [outlined]="true" (click)="logout()"></button>
+    </aside>
+
+    <section class="dashboard-main">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">API Gateway GraphQL</span>
+          <h1>Tableau de bord circulation</h1>
+        </div>
+        <div class="topbar-actions">
+          <p-tag [value]="api.user()?.role ?? ''" severity="info" />
+          <p-button icon="pi pi-refresh" [rounded]="true" [text]="true" pTooltip="Rafraichir" (click)="refreshAll()" />
+        </div>
+      </header>
+
+      @if (error) {
+        <p class="message error">{{ error }}</p>
+      }
+      @if (notice) {
+        <p class="message success">{{ notice }}</p>
+      }
+
+      <section class="stats-grid">
+        <article>
+          <span>Vehicules</span>
+          <strong>{{ stats?.vehicles ?? 0 }}</strong>
+        </article>
+        <article>
+          <span>Zones</span>
+          <strong>{{ stats?.zones ?? 0 }}</strong>
+        </article>
+        <article>
+          <span>Congestion</span>
+          <strong>{{ stats?.congestedZones ?? 0 }}</strong>
+        </article>
+        <article>
+          <span>Incidents actifs</span>
+          <strong>{{ stats?.activeIncidents ?? 0 }}</strong>
+        </article>
+        <article>
+          <span>Densite moyenne</span>
+          <strong>{{ stats?.averageDensity ?? 0 }}%</strong>
+        </article>
+      </section>
+
+      <section class="workspace">
+        <div class="map-panel">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">Carte interactive</span>
+              <h3>Tunis et zones surveillees</h3>
+            </div>
+            <p-badge [value]="notifications.length" severity="danger" />
+          </div>
+          <div #mapCanvas class="map-canvas"></div>
+        </div>
+
+        <p-tabs [(value)]="activeTab" class="data-tabs">
+          <p-tablist>
+            <p-tab value="overview">Overview</p-tab>
+            <p-tab value="vehicles">Vehicules</p-tab>
+            <p-tab value="traffic">Trafic</p-tab>
+            <p-tab value="incidents">Incidents</p-tab>
+            <p-tab value="notifications">Notifications</p-tab>
+          </p-tablist>
+
+          <p-tabpanels>
+            <p-tabpanel value="overview">
+              <div class="overview-grid">
+                @for (zone of zones.slice(0, 4); track zone.id) {
+                  <article class="zone-card">
+                    <div>
+                      <h4>{{ zone.name }}</h4>
+                      <p-tag [value]="zone.level" [severity]="levelSeverity(zone.level)" />
+                    </div>
+                    <p-progressbar [value]="zone.density" [showValue]="true" />
+                  </article>
+                }
+              </div>
+            </p-tabpanel>
+
+            <p-tabpanel value="vehicles">
+              <div class="split-panel">
+                <p-card header="Ajouter un vehicule">
+                  <form [formGroup]="vehicleForm" (ngSubmit)="addVehicle()" class="form-grid compact">
+                    <input pInputText formControlName="plateNumber" placeholder="Matricule" />
+                    <input pInputText formControlName="type" placeholder="Type" />
+                    <p-select [options]="statusOptions" formControlName="status" appendTo="body" panelStyleClass="app-select-panel" />
+                    <textarea pTextarea formControlName="description" rows="3" placeholder="Description"></textarea>
+                    <p-button type="submit" icon="pi pi-plus" label="Ajouter" [loading]="loading" />
+                  </form>
+                </p-card>
+
+                <p-card header="Position GPS">
+                  <form [formGroup]="positionForm" (ngSubmit)="recordPosition()" class="form-grid compact">
+                    <p-select [options]="vehicleOptions" formControlName="vehicleId" appendTo="body" panelStyleClass="app-select-panel" (onChange)="selectVehicle($event.value)" />
+                    <input pInputText type="number" formControlName="latitude" placeholder="Latitude" />
+                    <input pInputText type="number" formControlName="longitude" placeholder="Longitude" />
+                    <input pInputText type="number" formControlName="speed" placeholder="Vitesse" />
+                    <p-button type="submit" icon="pi pi-map-marker" label="Enregistrer" [loading]="loading" />
+                  </form>
+                </p-card>
+              </div>
+
+              <p-table [value]="vehicles" [rows]="5" [paginator]="true">
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Matricule</th>
+                    <th>Type</th>
+                    <th>Statut</th>
+                    <th></th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-vehicle>
+                  <tr>
+                    <td>{{ vehicle.plateNumber }}</td>
+                    <td>{{ vehicle.type }}</td>
+                    <td><p-tag [value]="vehicle.status" [severity]="statusSeverity(vehicle.status)" /></td>
+                    <td><p-button icon="pi pi-history" [rounded]="true" [text]="true" (click)="selectVehicle(vehicle.id)" /></td>
+                  </tr>
+                </ng-template>
+              </p-table>
+
+              <p-table [value]="positions" [rows]="4" [paginator]="true" styleClass="mt">
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Latitude</th>
+                    <th>Longitude</th>
+                    <th>Vitesse</th>
+                    <th>Date</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-position>
+                  <tr>
+                    <td>{{ position.latitude }}</td>
+                    <td>{{ position.longitude }}</td>
+                    <td>{{ position.speed }} km/h</td>
+                    <td>{{ position.recordedAt | date:'short' }}</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </p-tabpanel>
+
+            <p-tabpanel value="traffic">
+              <div class="split-panel">
+                <p-card header="Nouvelle zone">
+                  <form [formGroup]="zoneForm" (ngSubmit)="createZone()" class="form-grid compact">
+                    <input pInputText formControlName="name" placeholder="Nom" />
+                    <input pInputText type="number" formControlName="latitude" placeholder="Latitude" />
+                    <input pInputText type="number" formControlName="longitude" placeholder="Longitude" />
+                    <input pInputText type="number" formControlName="radiusMeters" placeholder="Rayon" />
+                    <input pInputText type="number" formControlName="density" placeholder="Densite" />
+                    <p-button type="submit" icon="pi pi-plus" label="Creer" [loading]="loading" />
+                  </form>
+                </p-card>
+
+                <p-card header="Mesure densite">
+                  <form [formGroup]="densityForm" (ngSubmit)="updateDensity()" class="form-grid compact">
+                    <p-select [options]="zoneOptions" formControlName="zoneId" appendTo="body" panelStyleClass="app-select-panel" />
+                    <input pInputText type="number" formControlName="density" placeholder="Densite" />
+                    <p-button type="submit" icon="pi pi-gauge" label="Mesurer" [loading]="loading" />
+                  </form>
+                </p-card>
+              </div>
+
+              <p-table [value]="zones" [rows]="6" [paginator]="true">
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Zone</th>
+                    <th>Densite</th>
+                    <th>Niveau</th>
+                    <th>Rayon</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-zone>
+                  <tr>
+                    <td>{{ zone.name }}</td>
+                    <td><p-progressbar [value]="zone.density" /></td>
+                    <td><p-tag [value]="zone.level" [severity]="levelSeverity(zone.level)" /></td>
+                    <td>{{ zone.radiusMeters }} m</td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </p-tabpanel>
+
+            <p-tabpanel value="incidents">
+              <p-card header="Declarer un incident">
+                <form [formGroup]="incidentForm" (ngSubmit)="declareIncident()" class="incident-form">
+                  <input pInputText formControlName="title" placeholder="Titre" />
+                  <p-select [options]="incidentTypeOptions" formControlName="type" appendTo="body" panelStyleClass="app-select-panel" />
+                  <p-select [options]="zoneOptions" formControlName="zoneId" appendTo="body" panelStyleClass="app-select-panel" />
+                  <input pInputText type="number" formControlName="latitude" placeholder="Latitude" />
+                  <input pInputText type="number" formControlName="longitude" placeholder="Longitude" />
+                  <textarea pTextarea formControlName="description" rows="3" placeholder="Description"></textarea>
+                  <p-button type="submit" icon="pi pi-exclamation-triangle" label="Signaler" [loading]="loading" />
+                </form>
+              </p-card>
+
+              <p-table [value]="incidents" [rows]="6" [paginator]="true" styleClass="mt">
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th>Titre</th>
+                    <th>Type</th>
+                    <th>Statut</th>
+                    <th>Changer</th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-incident>
+                  <tr>
+                    <td>{{ incident.title }}</td>
+                    <td>{{ typeLabel(incident.type) }}</td>
+                    <td><p-tag [value]="incident.status" [severity]="statusSeverity(incident.status)" /></td>
+                    <td>
+                      <p-select
+                        [options]="incidentStatusOptions"
+                        [ngModel]="incident.status"
+                        [ngModelOptions]="{ standalone: true }"
+                        appendTo="body"
+                        panelStyleClass="app-select-panel"
+                        (onChange)="updateIncidentStatus(incident, $event.value)"
+                      />
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </p-tabpanel>
+
+            <p-tabpanel value="notifications">
+              @if (api.user()?.role === 'ADMIN') {
+                <p-card header="Envoyer une notification">
+                  <form [formGroup]="notificationForm" (ngSubmit)="sendNotification()" class="incident-form">
+                    <input pInputText formControlName="title" placeholder="Titre" />
+                    <textarea pTextarea formControlName="message" rows="3" placeholder="Message"></textarea>
+                    <p-button type="submit" icon="pi pi-send" label="Envoyer" [loading]="loading" />
+                  </form>
+                </p-card>
+              }
+
+              <div class="notification-list">
+                @for (notification of notifications; track notification.id) {
+                  <article [class.unread]="!notification.read">
+                    <div>
+                      <h4>{{ notification.title }}</h4>
+                      <p>{{ notification.message }}</p>
+                      <span>{{ notification.createdAt | date:'short' }}</span>
+                    </div>
+                    @if (!notification.read) {
+                      <p-button icon="pi pi-check" [rounded]="true" [text]="true" (click)="markRead(notification)" />
+                    }
+                  </article>
+                }
+              </div>
+            </p-tabpanel>
+          </p-tabpanels>
+        </p-tabs>
+      </section>
+    </section>
+  </main>
+}

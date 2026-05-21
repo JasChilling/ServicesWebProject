@@ -1,0 +1,77 @@
+mutation Login {
+  login(input: { email: "admin@traffic.local", password: "password" }) {
+    token
+    user {
+      id
+      name
+      role
+    }
+  }
+}
+
+query Dashboard {
+  stats {
+    vehicles
+    zones
+    congestedZones
+    activeIncidents
+    unreadNotifications
+    averageDensity
+  }
+  trafficZones {
+    id
+    name
+    density
+    level
+  }
+}
+
+mutation AddVehicle {
+  addVehicle(input: { plateNumber: "TU-5001", type: "Bus", status: ACTIVE }) {
+    id
+    plateNumber
+    status
+  }
+}
+
+mutation RecordPosition($vehicleId: ID!) {
+  recordVehiclePosition(input: { vehicleId: $vehicleId, latitude: 36.8065, longitude: 10.1815, speed: 42 }) {
+    id
+    latitude
+    longitude
+    recordedAt
+  }
+}
+
+mutation CreateZone {
+  createTrafficZone(input: { name: "Manar", latitude: 36.842, longitude: 10.164, radiusMeters: 650, density: 35 }) {
+    id
+    name
+    level
+  }
+}
+
+mutation DeclareIncident {
+  declareIncident(
+    input: {
+      title: "Route bloquee"
+      type: ROAD_CLOSED
+      description: "Deviation obligatoire"
+      latitude: 36.8065
+      longitude: 10.1815
+    }
+  ) {
+    id
+    status
+    type
+  }
+}
+
+query Notifications {
+  notifications(unreadOnly: false) {
+    id
+    title
+    message
+    read
+  }
+}

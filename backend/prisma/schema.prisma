@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+
+  @@map("user_role")
+}
+
+enum VehicleStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("vehicle_status")
+}
+
+enum TrafficLevel {
+  LOW
+  MEDIUM
+  HIGH
+
+  @@map("traffic_level")
+}
+
+enum IncidentType {
+  ACCIDENT
+  ROADWORK
+  ROAD_CLOSED
+  TRAFFIC_JAM
+
+  @@map("incident_type")
+}
+
+enum IncidentStatus {
+  REPORTED
+  IN_PROGRESS
+  RESOLVED
+
+  @@map("incident_status")
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String         @db.VarChar(120)
+  email         String         @unique @db.VarChar(160)
+  passwordHash  String         @map("password_hash")
+  role          UserRole       @default(OPERATOR)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  vehicles      Vehicle[]      @relation("CreatedVehicles")
+  incidents     Incident[]     @relation("ReportedIncidents")
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Vehicle {
+  id          String            @id @default(uuid()) @db.Uuid
+  plateNumber String            @unique @map("plate_number") @db.VarChar(40)
+  type        String            @db.VarChar(80)
+  status      VehicleStatus     @default(ACTIVE)
+  description String?
+  createdById String?           @map("created_by") @db.Uuid
+  createdBy   User?             @relation("CreatedVehicles", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  positions   VehiclePosition[]
+
+  @@map("vehicles")
+}
+
+model VehiclePosition {
+  id         String   @id @default(uuid()) @db.Uuid
+  vehicleId  String   @map("vehicle_id") @db.Uuid
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  latitude   Decimal  @db.Decimal(9, 6)
+  longitude  Decimal  @db.Decimal(9, 6)
+  speed      Decimal  @default(0) @db.Decimal(6, 2)
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  @@index([vehicleId, recordedAt(sort: Desc)], map: "vehicle_positions_vehicle_time_idx")
+  @@map("vehicle_positions")
+}
+
+model TrafficZone {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String       @unique @db.VarChar(120)
+  latitude     Decimal      @db.Decimal(9, 6)
+  longitude    Decimal      @db.Decimal(9, 6)
+  radiusMeters Int          @map("radius_meters")
+  density      Int          @default(0)
+  level        TrafficLevel @default(LOW)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  incidents    Incident[]
+
+  @@map("traffic_zones")
+}
+
+model Incident {
+  id           String         @id @default(uuid()) @db.Uuid
+  title        String         @db.VarChar(160)
+  type         IncidentType
+  status       IncidentStatus @default(REPORTED)
+  description  String?
+  latitude     Decimal        @db.Decimal(9, 6)
+  longitude    Decimal        @db.Decimal(9, 6)
+  zoneId       String?        @map("zone_id") @db.Uuid
+  zone         TrafficZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  reportedById String?        @map("reported_by") @db.Uuid
+  reportedBy   User?          @relation("ReportedIncidents", fields: [reportedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("incidents")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String   @db.VarChar(160)
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("notifications")
+}

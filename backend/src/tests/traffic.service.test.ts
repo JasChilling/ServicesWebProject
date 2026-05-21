@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest';
 import { classifyDensity } from '../services/traffic-level.service.js';
 import { TrafficLevel } from '../shared/enums/index.js';
 

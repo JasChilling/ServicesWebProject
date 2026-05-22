@@ -1,4 +1,5 @@
 import { ApolloServer } from '@apollo/server';
+import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import { expressMiddleware } from '@as-integrations/express4';
 import type { Express } from 'express';
 import cors from 'cors';
@@ -10,9 +11,18 @@ import { resolvers } from './resolvers.js';
 import { typeDefs } from './typeDefs.js';
 
 export async function mountGraphQL(app: Express) {
+  const allowedOrigins = new Set(env.corsOrigins);
+
   const server = new ApolloServer<GraphQLContext>({
     typeDefs,
-    resolvers
+    resolvers,
+    introspection: true,
+    plugins: [
+      ApolloServerPluginLandingPageLocalDefault({
+        embed: false,
+        footer: false
+      })
+    ]
   });
 
   await server.start();
@@ -20,7 +30,14 @@ export async function mountGraphQL(app: Express) {
   app.use(
     '/graphql',
     cors<cors.CorsRequest>({
-      origin: env.corsOrigin,
+      origin: (origin, callback) => {
+        if (!origin || (typeof origin === 'string' && allowedOrigins.has(origin))) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error('Origin not allowed by CORS'));
+      },
       credentials: true
     }),
     express.json(),

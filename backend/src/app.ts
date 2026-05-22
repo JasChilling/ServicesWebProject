@@ -8,10 +8,18 @@ import { routes } from './routes/index.js';
 
 export function createApp() {
   const app = express();
+  const allowedOrigins = new Set(env.corsOrigins);
 
   app.use(
     cors({
-      origin: env.corsOrigin,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error('Origin not allowed by CORS'));
+      },
       credentials: true
     })
   );

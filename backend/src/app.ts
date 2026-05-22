@@ -9,6 +9,7 @@ import { routes } from './routes/index.js';
 export function createApp() {
   const app = express();
   const allowedOrigins = new Set(env.corsOrigins);
+  const helmetMiddleware = helmet();
 
   app.use(
     cors({
@@ -23,7 +24,14 @@ export function createApp() {
       credentials: true
     })
   );
-  app.use(helmet());
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/graphql')) {
+      next();
+      return;
+    }
+
+    helmetMiddleware(req, res, next);
+  });
   app.use(express.json());
   app.use(requestLogger);
   app.use(routes);

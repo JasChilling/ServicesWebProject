@@ -30,6 +30,16 @@ import {
   VehicleStatus
 } from './models';
 
+type LocationTarget = 'position' | 'zone' | 'incident';
+
+type LocationSuggestion = {
+  id: string;
+  label: string;
+  detail: string;
+  latitude: number;
+  longitude: number;
+};
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -55,9 +65,12 @@ import {
 export class App implements OnInit {
   readonly api = inject(ApiService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly defaultCenter: L.LatLngTuple = [36.8065, 10.1815];
   private mapElement?: ElementRef<HTMLDivElement>;
   private map?: L.Map;
   private mapLayers?: L.LayerGroup;
+  private draftLocationMarker?: L.CircleMarker;
+  private draftLocationPoint?: L.LatLngTuple;
 
   @ViewChild('mapCanvas')
   set mapCanvas(element: ElementRef<HTMLDivElement> | undefined) {
@@ -78,6 +91,69 @@ export class App implements OnInit {
   incidents: Incident[] = [];
   notifications: NotificationItem[] = [];
   selectedVehicleId = '';
+  mapLocationQuery = '';
+  positionLocationQuery = '';
+  zoneLocationQuery = 'Berges du Lac 2';
+  incidentLocationQuery = '';
+
+  readonly baseLocationSuggestions: LocationSuggestion[] = [
+    {
+      id: 'place-tunis-centre',
+      label: 'Centre-ville Tunis',
+      detail: 'Avenue Habib Bourguiba',
+      latitude: 36.8065,
+      longitude: 10.1815
+    },
+    {
+      id: 'place-lac-2',
+      label: 'Berges du Lac 2',
+      detail: 'Zone nord-est de Tunis',
+      latitude: 36.8497,
+      longitude: 10.2796
+    },
+    {
+      id: 'place-lac-1',
+      label: 'Berges du Lac 1',
+      detail: 'Zone d affaires du Lac',
+      latitude: 36.8322,
+      longitude: 10.2396
+    },
+    {
+      id: 'place-aeroport',
+      label: 'Aeroport Tunis-Carthage',
+      detail: 'Acces aeroport',
+      latitude: 36.851,
+      longitude: 10.2272
+    },
+    {
+      id: 'place-la-marsa',
+      label: 'La Marsa',
+      detail: 'Banlieue nord',
+      latitude: 36.8782,
+      longitude: 10.3247
+    },
+    {
+      id: 'place-carthage',
+      label: 'Carthage',
+      detail: 'Axe Carthage',
+      latitude: 36.8589,
+      longitude: 10.3303
+    },
+    {
+      id: 'place-ariana',
+      label: 'Ariana',
+      detail: 'Nord-ouest de Tunis',
+      latitude: 36.8625,
+      longitude: 10.1956
+    },
+    {
+      id: 'place-megrine',
+      label: 'Megrine',
+      detail: 'Sud de Tunis',
+      latitude: 36.7706,
+      longitude: 10.2319
+    }
+  ];
 
   readonly roleOptions: SelectOption<UserRole>[] = [
     { label: 'Operator', value: 'OPERATOR' },
@@ -178,6 +254,8 @@ export class App implements OnInit {
     this.map?.remove();
     this.map = undefined;
     this.mapLayers = undefined;
+    this.draftLocationMarker = undefined;
+    this.draftLocationPoint = undefined;
     this.stats = null;
     this.vehicles = [];
     this.positions = [];
@@ -232,18 +310,22 @@ export class App implements OnInit {
 
   async recordPosition() {
     await this.run(async () => {
-      await this.api.recordPosition(this.positionForm.getRawValue());
+      const input = this.positionForm.getRawValue();
+      await this.api.recordPosition(input);
       this.selectedVehicleId = this.positionForm.controls.vehicleId.value;
       this.positions = await this.api.vehiclePositions(this.selectedVehicleId);
       await this.refreshAll(false);
+      this.focusCoordinates(input.latitude, input.longitude);
       this.notice = 'Position GPS enregistree.';
     });
   }
 
   async createZone() {
     await this.run(async () => {
-      await this.api.createZone(this.zoneForm.getRawValue());
+      const input = this.zoneForm.getRawValue();
+      await this.api.createZone(input);
       await this.refreshAll(false);
+      this.focusCoordinates(input.latitude, input.longitude);
       this.notice = 'Zone creee.';
     });
   }
@@ -259,9 +341,11 @@ export class App implements OnInit {
 
   async declareIncident() {
     await this.run(async () => {
-      const { status: _status, ...input } = this.blankToNull(this.incidentForm.getRawValue());
+      const rawInput = this.incidentForm.getRawValue();
+      const { status: _status, ...input } = this.blankToNull(rawInput);
       await this.api.declareIncident(input);
       await this.refreshAll(false);
+      this.focusCoordinates(rawInput.latitude, rawInput.longitude);
       this.notice = 'Incident signale.';
     });
   }
@@ -298,6 +382,86 @@ export class App implements OnInit {
     });
   }
 
+  locationSuggestions() {
+    const dynamicSuggestions: LocationSuggestion[] = [
+      ...this.zones.map((zone) => ({
+        id: `zone-${zone.id}`,
+        label: zone.name,
+        detail: `Zone ${zone.level.toLowerCase()} - ${zone.density}%`,
+        latitude: zone.latitude,
+        longitude: zone.longitude
+      })),
+      ...this.incidents
+        .filter((incident) => incident.status !== 'RESOLVED')
+        .map((incident) => ({
+          id: `incident-${incident.id}`,
+          label: incident.title,
+          detail: this.typeLabel(incident.type),
+          latitude: incident.latitude,
+          longitude: incident.longitude
+        })),
+      ...this.positions.slice(0, 6).map((position, index) => ({
+        id: `position-${position.id}`,
+        label: `Position vehicule ${index + 1}`,
+        detail: `${position.speed} km/h`,
+        latitude: position.latitude,
+        longitude: position.longitude
+      }))
+    ];
+
+    const suggestions = [...this.baseLocationSuggestions, ...dynamicSuggestions];
+    const seen = new Set<string>();
+    return suggestions.filter((suggestion) => {
+      const key = `${suggestion.label}-${suggestion.latitude.toFixed(5)}-${suggestion.longitude.toFixed(5)}`;
+      if (seen.has(key)) {
+        return false;
+      }
+
+      seen.add(key);
+      return true;
+    });
+  }
+
+  updateLocationQuery(target: LocationTarget, value: string) {
+    this.setLocationQuery(target, value);
+    const suggestion = this.findLocationSuggestion(value);
+    if (suggestion) {
+      this.applyLocationSuggestion(target, suggestion);
+    }
+  }
+
+  applyLocationInput(target: LocationTarget, value: string) {
+    const suggestion = this.findLocationSuggestion(value);
+    if (suggestion) {
+      this.applyLocationSuggestion(target, suggestion);
+      return;
+    }
+
+    const coordinates = this.parseCoordinates(value);
+    if (coordinates) {
+      this.applyCoordinates(target, coordinates.latitude, coordinates.longitude, value);
+    }
+  }
+
+  focusFormLocation(target: LocationTarget) {
+    const query = this.getLocationQuery(target);
+    this.applyLocationInput(target, query);
+  }
+
+  focusCurrentMapLocation() {
+    const query = this.mapLocationQuery || this.getLocationQuery(this.activeLocationTarget());
+    this.applyLocationInput(this.activeLocationTarget(), query);
+  }
+
+  updateMapLocationQuery(value: string) {
+    this.mapLocationQuery = value;
+    this.updateLocationQuery(this.activeLocationTarget(), value);
+  }
+
+  applyMapLocationInput() {
+    this.focusCurrentMapLocation();
+  }
+
   levelSeverity(level: TrafficLevel) {
     return level === 'HIGH' ? 'danger' : level === 'MEDIUM' ? 'warn' : 'success';
   }
@@ -330,6 +494,119 @@ export class App implements OnInit {
       void this.refreshAll(false);
     });
     await this.refreshAll(false);
+  }
+
+  private activeLocationTarget(): LocationTarget {
+    if (this.activeTab === 'vehicles') {
+      return 'position';
+    }
+
+    if (this.activeTab === 'incidents') {
+      return 'incident';
+    }
+
+    return 'zone';
+  }
+
+  private applyLocationSuggestion(target: LocationTarget, suggestion: LocationSuggestion) {
+    this.applyCoordinates(target, suggestion.latitude, suggestion.longitude, suggestion.label);
+  }
+
+  private applyCoordinates(target: LocationTarget, latitude: number, longitude: number, label: string) {
+    const roundedLatitude = this.roundCoordinate(latitude);
+    const roundedLongitude = this.roundCoordinate(longitude);
+
+    this.setLocationQuery(target, label);
+    this.mapLocationQuery = label;
+
+    if (target === 'position') {
+      this.positionForm.patchValue({
+        latitude: roundedLatitude,
+        longitude: roundedLongitude
+      });
+    }
+
+    if (target === 'zone') {
+      this.zoneForm.patchValue({
+        latitude: roundedLatitude,
+        longitude: roundedLongitude
+      });
+
+      const currentName = this.zoneForm.controls.name.value.trim();
+      if (!currentName || currentName === 'Berges du Lac 2') {
+        this.zoneForm.controls.name.setValue(label);
+      }
+    }
+
+    if (target === 'incident') {
+      this.incidentForm.patchValue({
+        latitude: roundedLatitude,
+        longitude: roundedLongitude
+      });
+    }
+
+    this.focusCoordinates(roundedLatitude, roundedLongitude);
+  }
+
+  private findLocationSuggestion(value: string) {
+    const normalizedValue = this.normalizeLocationValue(value);
+    if (!normalizedValue) {
+      return null;
+    }
+
+    return (
+      this.locationSuggestions().find((suggestion) => this.normalizeLocationValue(suggestion.label) === normalizedValue) ??
+      null
+    );
+  }
+
+  private getLocationQuery(target: LocationTarget) {
+    if (target === 'position') {
+      return this.positionLocationQuery;
+    }
+
+    if (target === 'incident') {
+      return this.incidentLocationQuery;
+    }
+
+    return this.zoneLocationQuery;
+  }
+
+  private setLocationQuery(target: LocationTarget, value: string) {
+    if (target === 'position') {
+      this.positionLocationQuery = value;
+      return;
+    }
+
+    if (target === 'incident') {
+      this.incidentLocationQuery = value;
+      return;
+    }
+
+    this.zoneLocationQuery = value;
+  }
+
+  private parseCoordinates(value: string) {
+    const match = value.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);
+    if (!match) {
+      return null;
+    }
+
+    const latitude = Number(match[1]);
+    const longitude = Number(match[2]);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return null;
+    }
+
+    return { latitude, longitude };
+  }
+
+  private normalizeLocationValue(value: string) {
+    return value.trim().toLocaleLowerCase();
+  }
+
+  private roundCoordinate(value: number) {
+    return Number(value.toFixed(6));
   }
 
   private async run(action: () => Promise<void>, showSpinner = true) {
@@ -373,11 +650,16 @@ export class App implements OnInit {
 
     this.map = L.map(this.mapElement.nativeElement, {
       zoomControl: false
-    }).setView([36.8065, 10.1815], 12);
+    }).setView(this.defaultCenter, 12);
     L.control.zoom({ position: 'bottomright' }).addTo(this.map);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap'
     }).addTo(this.map);
+    this.map.on('click', (event: L.LeafletMouseEvent) => {
+      const label = `${event.latlng.lat.toFixed(5)}, ${event.latlng.lng.toFixed(5)}`;
+      this.applyCoordinates(this.activeLocationTarget(), event.latlng.lat, event.latlng.lng, label);
+      this.notice = 'Position carte selectionnee.';
+    });
     this.mapLayers = L.layerGroup().addTo(this.map);
     this.renderMap();
   }
@@ -437,6 +719,47 @@ export class App implements OnInit {
     if (bounds.length > 1) {
       this.map.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
     }
+
+    this.updateDraftLocationMarker();
+  }
+
+  private focusCoordinates(latitude: number, longitude: number, zoom = 15) {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return;
+    }
+
+    const point: L.LatLngTuple = [latitude, longitude];
+    this.draftLocationPoint = point;
+    if (this.map) {
+      this.map.flyTo(point, Math.max(this.map.getZoom(), zoom), {
+        animate: true,
+        duration: 0.5
+      });
+    }
+
+    this.updateDraftLocationMarker(point);
+  }
+
+  private updateDraftLocationMarker(point?: L.LatLngTuple) {
+    if (!this.map) {
+      return;
+    }
+
+    const markerPoint = point ?? this.draftLocationPoint;
+    this.draftLocationMarker?.remove();
+    this.draftLocationMarker = undefined;
+
+    if (!markerPoint) {
+      return;
+    }
+
+    this.draftLocationMarker = L.circleMarker(markerPoint, {
+      radius: 9,
+      color: '#0f766e',
+      fillColor: '#14b8a6',
+      fillOpacity: 0.9,
+      weight: 3
+    }).addTo(this.map);
   }
 
   private levelColor(level: TrafficLevel) {

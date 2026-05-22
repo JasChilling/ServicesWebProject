@@ -40,6 +40,10 @@ type LocationSuggestion = {
   longitude: number;
 };
 
+type ApplyCoordinatesOptions = {
+  updateNamedField?: boolean;
+};
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -66,11 +70,17 @@ export class App implements OnInit {
   readonly api = inject(ApiService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly defaultCenter: L.LatLngTuple = [36.8065, 10.1815];
+  private readonly defaultZoneName = 'Berges du Lac 2';
+  private readonly defaultIncidentTitle = 'Accident leger';
+  private readonly locationLookupLabel = 'Recherche du lieu...';
   private mapElement?: ElementRef<HTMLDivElement>;
   private map?: L.Map;
   private mapLayers?: L.LayerGroup;
   private draftLocationMarker?: L.CircleMarker;
   private draftLocationPoint?: L.LatLngTuple;
+  private pendingReverseGeocodeId = 0;
+  private lastAutoZoneName = '';
+  private lastAutoIncidentTitle = '';
 
   @ViewChild('mapCanvas')
   set mapCanvas(element: ElementRef<HTMLDivElement> | undefined) {
@@ -93,7 +103,7 @@ export class App implements OnInit {
   selectedVehicleId = '';
   mapLocationQuery = '';
   positionLocationQuery = '';
-  zoneLocationQuery = 'Berges du Lac 2';
+  zoneLocationQuery = this.defaultZoneName;
   incidentLocationQuery = '';
 
   readonly baseLocationSuggestions: LocationSuggestion[] = [
@@ -201,7 +211,7 @@ export class App implements OnInit {
     speed: [35, [Validators.required]]
   });
   readonly zoneForm = this.fb.group({
-    name: ['Berges du Lac 2', [Validators.required]],
+    name: [this.defaultZoneName, [Validators.required]],
     latitude: [36.8497, [Validators.required]],
     longitude: [10.2796, [Validators.required]],
     radiusMeters: [700, [Validators.required]],
@@ -212,7 +222,7 @@ export class App implements OnInit {
     density: [68, [Validators.required]]
   });
   readonly incidentForm = this.fb.group({
-    title: ['Accident leger', [Validators.required]],
+    title: [this.defaultIncidentTitle, [Validators.required]],
     type: ['ACCIDENT' as IncidentType],
     status: ['IN_PROGRESS' as IncidentStatus],
     description: ['Voie partiellement bloquee'],
@@ -430,7 +440,7 @@ export class App implements OnInit {
     }
   }
 
-  applyLocationInput(target: LocationTarget, value: string) {
+  async applyLocationInput(target: LocationTarget, value: string) {
     const suggestion = this.findLocationSuggestion(value);
     if (suggestion) {
       this.applyLocationSuggestion(target, suggestion);
@@ -439,18 +449,18 @@ export class App implements OnInit {
 
     const coordinates = this.parseCoordinates(value);
     if (coordinates) {
-      this.applyCoordinates(target, coordinates.latitude, coordinates.longitude, value);
+      await this.applyReverseGeocodedCoordinates(target, coordinates.latitude, coordinates.longitude, value);
     }
   }
 
   focusFormLocation(target: LocationTarget) {
     const query = this.getLocationQuery(target);
-    this.applyLocationInput(target, query);
+    void this.applyLocationInput(target, query);
   }
 
   focusCurrentMapLocation() {
     const query = this.mapLocationQuery || this.getLocationQuery(this.activeLocationTarget());
-    this.applyLocationInput(this.activeLocationTarget(), query);
+    void this.applyLocationInput(this.activeLocationTarget(), query);
   }
 
   updateMapLocationQuery(value: string) {
@@ -460,6 +470,20 @@ export class App implements OnInit {
 
   applyMapLocationInput() {
     this.focusCurrentMapLocation();
+  }
+
+  applyFormCoordinates(target: LocationTarget) {
+    const coordinates = this.getFormCoordinates(target);
+    if (!coordinates) {
+      return;
+    }
+
+    void this.applyReverseGeocodedCoordinates(
+      target,
+      coordinates.latitude,
+      coordinates.longitude,
+      this.formatCoordinateLabel(coordinates.latitude, coordinates.longitude)
+    );
   }
 
   levelSeverity(level: TrafficLevel) {
@@ -509,12 +533,44 @@ export class App implements OnInit {
   }
 
   private applyLocationSuggestion(target: LocationTarget, suggestion: LocationSuggestion) {
+    this.pendingReverseGeocodeId += 1;
     this.applyCoordinates(target, suggestion.latitude, suggestion.longitude, suggestion.label);
   }
 
-  private applyCoordinates(target: LocationTarget, latitude: number, longitude: number, label: string) {
+  private async applyReverseGeocodedCoordinates(
+    target: LocationTarget,
+    latitude: number,
+    longitude: number,
+    fallbackLabel: string
+  ) {
+    const lookupId = ++this.pendingReverseGeocodeId;
     const roundedLatitude = this.roundCoordinate(latitude);
     const roundedLongitude = this.roundCoordinate(longitude);
+
+    this.applyCoordinates(target, roundedLatitude, roundedLongitude, this.locationLookupLabel, {
+      updateNamedField: false
+    });
+
+    const label = await this.resolveLocationLabel(roundedLatitude, roundedLongitude, fallbackLabel);
+    if (lookupId !== this.pendingReverseGeocodeId) {
+      return;
+    }
+
+    this.applyCoordinates(target, roundedLatitude, roundedLongitude, label, {
+      updateNamedField: this.parseCoordinates(label) === null
+    });
+  }
+
+  private applyCoordinates(
+    target: LocationTarget,
+    latitude: number,
+    longitude: number,
+    label: string,
+    options: ApplyCoordinatesOptions = {}
+  ) {
+    const roundedLatitude = this.roundCoordinate(latitude);
+    const roundedLongitude = this.roundCoordinate(longitude);
+    const updateNamedField = options.updateNamedField ?? true;
 
     this.setLocationQuery(target, label);
     this.mapLocationQuery = label;
@@ -532,10 +588,7 @@ export class App implements OnInit {
         longitude: roundedLongitude
       });
 
-      const currentName = this.zoneForm.controls.name.value.trim();
-      if (!currentName || currentName === 'Berges du Lac 2') {
-        this.zoneForm.controls.name.setValue(label);
-      }
+      this.updateZoneName(label, updateNamedField);
     }
 
     if (target === 'incident') {
@@ -543,9 +596,54 @@ export class App implements OnInit {
         latitude: roundedLatitude,
         longitude: roundedLongitude
       });
+
+      this.updateIncidentTitle(label, updateNamedField);
     }
 
     this.focusCoordinates(roundedLatitude, roundedLongitude);
+  }
+
+  private async resolveLocationLabel(latitude: number, longitude: number, fallbackLabel: string) {
+    try {
+      const result = await this.api.reverseGeocode(latitude, longitude);
+      return result.label || result.displayName || fallbackLabel;
+    } catch {
+      return fallbackLabel;
+    }
+  }
+
+  private updateZoneName(label: string, enabled: boolean) {
+    if (!enabled) {
+      return;
+    }
+
+    const currentName = this.zoneForm.controls.name.value.trim();
+    if (this.shouldReplaceNamedLocation(currentName, this.defaultZoneName, this.lastAutoZoneName)) {
+      this.zoneForm.controls.name.setValue(label);
+      this.lastAutoZoneName = label;
+    }
+  }
+
+  private updateIncidentTitle(label: string, enabled: boolean) {
+    if (!enabled) {
+      return;
+    }
+
+    const currentTitle = this.incidentForm.controls.title.value.trim();
+    if (this.shouldReplaceNamedLocation(currentTitle, this.defaultIncidentTitle, this.lastAutoIncidentTitle)) {
+      this.incidentForm.controls.title.setValue(label);
+      this.lastAutoIncidentTitle = label;
+    }
+  }
+
+  private shouldReplaceNamedLocation(value: string, defaultValue: string, lastAutoValue: string) {
+    return (
+      !value ||
+      value === defaultValue ||
+      value === lastAutoValue ||
+      value === this.locationLookupLabel ||
+      this.parseCoordinates(value) !== null
+    );
   }
 
   private findLocationSuggestion(value: string) {
@@ -586,6 +684,23 @@ export class App implements OnInit {
     this.zoneLocationQuery = value;
   }
 
+  private getFormCoordinates(target: LocationTarget) {
+    const value =
+      target === 'position'
+        ? this.positionForm.getRawValue()
+        : target === 'incident'
+          ? this.incidentForm.getRawValue()
+          : this.zoneForm.getRawValue();
+    const latitude = Number(value.latitude);
+    const longitude = Number(value.longitude);
+
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      return null;
+    }
+
+    return { latitude, longitude };
+  }
+
   private parseCoordinates(value: string) {
     const match = value.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/);
     if (!match) {
@@ -599,6 +714,10 @@ export class App implements OnInit {
     }
 
     return { latitude, longitude };
+  }
+
+  private formatCoordinateLabel(latitude: number, longitude: number) {
+    return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
   }
 
   private normalizeLocationValue(value: string) {
@@ -656,8 +775,8 @@ export class App implements OnInit {
       attribution: '&copy; OpenStreetMap'
     }).addTo(this.map);
     this.map.on('click', (event: L.LeafletMouseEvent) => {
-      const label = `${event.latlng.lat.toFixed(5)}, ${event.latlng.lng.toFixed(5)}`;
-      this.applyCoordinates(this.activeLocationTarget(), event.latlng.lat, event.latlng.lng, label);
+      const label = this.formatCoordinateLabel(event.latlng.lat, event.latlng.lng);
+      void this.applyReverseGeocodedCoordinates(this.activeLocationTarget(), event.latlng.lat, event.latlng.lng, label);
       this.notice = 'Position carte selectionnee.';
     });
     this.mapLayers = L.layerGroup().addTo(this.map);

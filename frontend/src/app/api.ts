@@ -9,14 +9,16 @@ import {
   IncidentStatus,
   IncidentType,
   NotificationItem,
+  ReverseGeocodeResult,
   TrafficZone,
   User,
   Vehicle,
   VehiclePosition
 } from './models';
 
-const API_URL = 'http://localhost:4000/graphql';
-const SOCKET_URL = 'http://localhost:4000';
+const API_BASE_URL = 'http://localhost:4000';
+const API_URL = `${API_BASE_URL}/graphql`;
+const SOCKET_URL = API_BASE_URL;
 
 type GraphQlResponse<T> = {
   data?: T;
@@ -228,6 +230,17 @@ export class ApiService {
       }`,
       { id }
     ).then((data) => data.markNotificationRead);
+  }
+
+  reverseGeocode(latitude: number, longitude: number) {
+    const params = new URLSearchParams({
+      latitude: String(latitude),
+      longitude: String(longitude)
+    });
+
+    return firstValueFrom(
+      this.http.get<ReverseGeocodeResult>(`${API_BASE_URL}/geocoding/reverse?${params.toString()}`)
+    );
   }
 
   private async gql<T>(query: string, variables: Record<string, unknown> = {}) {

@@ -74,6 +74,14 @@ export type DashboardStats = {
   averageDensity: number;
 };
 
+export type ReverseGeocodeResult = {
+  label: string;
+  displayName: string;
+  latitude: number;
+  longitude: number;
+  source: 'nominatim' | 'fallback';
+};
+
 export type SelectOption<T = string> = {
   label: string;
   value: T;

@@ -1,0 +1,11 @@
+<div class="overview-grid">
+  @for (zone of zones.slice(0, 4); track zone.id) {
+    <article class="zone-card">
+      <div>
+        <h4>{{ zone.name }}</h4>
+        <p-tag [value]="zone.level" [severity]="levelSeverity(zone.level)" />
+      </div>
+      <p-progressbar [value]="zone.density" [showValue]="true" />
+    </article>
+  }
+</div>

@@ -1,0 +1,58 @@
+<main class="auth-shell">
+  <section class="auth-copy">
+    <span class="eyebrow">Urban Traffic GraphQL</span>
+    <h1>Supervision intelligente du trafic urbain</h1>
+    <p>Vehicules, densite, incidents et alertes temps reel dans une interface Angular + PrimeNG.</p>
+    <div class="auth-metrics">
+      <span>JWT</span>
+      <span>PostgreSQL</span>
+      <span>WebSocket</span>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <p-tabs value="login">
+      <p-tablist>
+        <p-tab value="login">Connexion</p-tab>
+        <p-tab value="register">Inscription</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="login">
+          <form [formGroup]="loginForm" (ngSubmit)="login()" class="form-grid">
+            <label>
+              Email
+              <input pInputText formControlName="email" />
+            </label>
+            <label>
+              Mot de passe
+              <p-password formControlName="password" [feedback]="false" [toggleMask]="true" />
+            </label>
+            <p-button type="submit" icon="pi pi-sign-in" label="Entrer" [loading]="loading" />
+          </form>
+        </p-tabpanel>
+        <p-tabpanel value="register">
+          <form [formGroup]="registerForm" (ngSubmit)="register()" class="form-grid">
+            <label>
+              Nom
+              <input pInputText formControlName="name" />
+            </label>
+            <label>
+              Email
+              <input pInputText formControlName="email" />
+            </label>
+            <label>
+              Mot de passe
+              <p-password formControlName="password" [feedback]="false" [toggleMask]="true" />
+            </label>
+            <label>
+              Role
+              <p-select [options]="roleOptions" formControlName="role" appendTo="body" panelStyleClass="app-select-panel" />
+            </label>
+            <p-button type="submit" icon="pi pi-user-plus" label="Creer" [loading]="loading" />
+          </form>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+    <app-message-banner [text]="error" severity="error" />
+  </section>
+</main>

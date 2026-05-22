@@ -1,0 +1,38 @@
+@media (max-width: 1180px) {
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .workspace,
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .map-canvas {
+    height: 420px;
+  }
+}
+
+@media (max-width: 760px) {
+  .auth-shell,
+  .dashboard-main {
+    padding: 18px;
+  }
+
+  .dashboard-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+  }
+
+  .stats-grid,
+  .overview-grid,
+  .split-panel,
+  .form-grid.compact,
+  .incident-form {
+    grid-template-columns: 1fr;
+  }
+}

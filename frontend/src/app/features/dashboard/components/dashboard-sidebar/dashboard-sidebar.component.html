@@ -1,0 +1,27 @@
+<aside class="sidebar">
+  <div>
+    <span class="logo-mark">UT</span>
+    <h2>Traffic Ops</h2>
+    <p>{{ userName }}</p>
+  </div>
+  <nav>
+    @for (tab of tabs; track tab.id) {
+      <button
+        pButton
+        [icon]="tab.icon"
+        [label]="tab.label"
+        [text]="true"
+        [class.active]="activeTab === tab.id"
+        (click)="tabChange.emit(tab.id)"
+      ></button>
+    }
+  </nav>
+  <button
+    pButton
+    icon="pi pi-sign-out"
+    label="Quitter"
+    severity="secondary"
+    [outlined]="true"
+    (click)="logoutRequested.emit()"
+  ></button>
+</aside>

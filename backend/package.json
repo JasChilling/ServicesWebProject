@@ -14,7 +14,7 @@
     "test": "vitest run",
     "db:push": "prisma db push",
     "db:seed": "tsx src/db/seed.ts",
-    "studio": "prisma studio"
+    "studio": "node scripts/prisma-studio.mjs"
   },
   "dependencies": {
     "@apollo/server": "^5.5.1",

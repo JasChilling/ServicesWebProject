@@ -1,0 +1,10 @@
+<header class="topbar">
+  <div>
+    <span class="eyebrow">API Gateway GraphQL</span>
+    <h1>Tableau de bord circulation</h1>
+  </div>
+  <div class="topbar-actions">
+    <p-tag [value]="role" severity="info" />
+    <p-button icon="pi pi-refresh" [rounded]="true" [text]="true" pTooltip="Rafraichir" (click)="refreshRequested.emit()" />
+  </div>
+</header>

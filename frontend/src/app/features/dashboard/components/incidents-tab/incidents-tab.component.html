@@ -1,0 +1,49 @@
+<p-card header="Declarer un incident">
+  <form [formGroup]="incidentForm" (ngSubmit)="declareIncident.emit()" class="incident-form">
+    <input pInputText formControlName="title" placeholder="Titre" />
+    <p-select [options]="incidentTypeOptions" formControlName="type" appendTo="body" panelStyleClass="app-select-panel" />
+    <p-select [options]="zoneOptions" formControlName="zoneId" appendTo="body" panelStyleClass="app-select-panel" />
+    <input
+      pInputText
+      class="span-all"
+      [ngModel]="incidentLocationQuery"
+      [ngModelOptions]="{ standalone: true }"
+      list="locationSuggestions"
+      placeholder="Lieu"
+      (ngModelChange)="locationQueryChange.emit({ target: 'incident', value: $event })"
+      (change)="emitLocationInput('incident', $event)"
+    />
+    <input pInputText type="number" formControlName="latitude" placeholder="Latitude" (change)="applyCoordinates.emit('incident')" />
+    <input pInputText type="number" formControlName="longitude" placeholder="Longitude" (change)="applyCoordinates.emit('incident')" />
+    <textarea pTextarea formControlName="description" rows="3" placeholder="Description"></textarea>
+    <p-button type="submit" icon="pi pi-exclamation-triangle" label="Signaler" [loading]="loading" />
+  </form>
+</p-card>
+
+<p-table [value]="incidents" [rows]="6" [paginator]="true" styleClass="mt">
+  <ng-template pTemplate="header">
+    <tr>
+      <th>Titre</th>
+      <th>Type</th>
+      <th>Statut</th>
+      <th>Changer</th>
+    </tr>
+  </ng-template>
+  <ng-template pTemplate="body" let-incident>
+    <tr>
+      <td>{{ incident.title }}</td>
+      <td>{{ incidentTypeLabel(incident.type) }}</td>
+      <td><p-tag [value]="incident.status" [severity]="statusSeverity(incident.status)" /></td>
+      <td>
+        <p-select
+          [options]="incidentStatusOptions"
+          [ngModel]="incident.status"
+          [ngModelOptions]="{ standalone: true }"
+          appendTo="body"
+          panelStyleClass="app-select-panel"
+          (onChange)="emitStatusChange(incident, $event.value)"
+        />
+      </td>
+    </tr>
+  </ng-template>
+</p-table>

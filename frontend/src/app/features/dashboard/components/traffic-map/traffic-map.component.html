@@ -1,0 +1,27 @@
+<div class="map-panel">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">Carte interactive</span>
+      <h3>Tunis et zones surveillees</h3>
+    </div>
+    <p-badge [value]="notifications.length" severity="danger" />
+  </div>
+  <div class="map-tools">
+    <input
+      pInputText
+      [ngModel]="mapLocationQuery"
+      [ngModelOptions]="{ standalone: true }"
+      list="locationSuggestions"
+      placeholder="Rechercher un lieu"
+      (ngModelChange)="locationQueryChange.emit($event)"
+      (change)="applyLocationFromEvent($event)"
+    />
+    <p-button icon="pi pi-search" [rounded]="true" [text]="true" pTooltip="Centrer" (click)="applyLocation.emit(mapLocationQuery)" />
+  </div>
+  <div #mapCanvas class="map-canvas"></div>
+  <datalist id="locationSuggestions">
+    @for (suggestion of locationSuggestions; track suggestion.id) {
+      <option [value]="suggestion.label">{{ suggestion.detail }}</option>
+    }
+  </datalist>
+</div>

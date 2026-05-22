@@ -1,0 +1,24 @@
+@if (userRole === 'ADMIN') {
+  <p-card header="Envoyer une notification">
+    <form [formGroup]="notificationForm" (ngSubmit)="sendNotification.emit()" class="incident-form">
+      <input pInputText formControlName="title" placeholder="Titre" />
+      <textarea pTextarea formControlName="message" rows="3" placeholder="Message"></textarea>
+      <p-button type="submit" icon="pi pi-send" label="Envoyer" [loading]="loading" />
+    </form>
+  </p-card>
+}
+
+<div class="notification-list">
+  @for (notification of notifications; track notification.id) {
+    <article [class.unread]="!notification.read">
+      <div>
+        <h4>{{ notification.title }}</h4>
+        <p>{{ notification.message }}</p>
+        <span>{{ notification.createdAt | date:'short' }}</span>
+      </div>
+      @if (!notification.read) {
+        <p-button icon="pi pi-check" [rounded]="true" [text]="true" (click)="markRead.emit(notification)" />
+      }
+    </article>
+  }
+</div>

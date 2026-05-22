@@ -1,0 +1,22 @@
+<section class="stats-grid">
+  <article>
+    <span>Vehicules</span>
+    <strong>{{ stats?.vehicles ?? 0 }}</strong>
+  </article>
+  <article>
+    <span>Zones</span>
+    <strong>{{ stats?.zones ?? 0 }}</strong>
+  </article>
+  <article>
+    <span>Congestion</span>
+    <strong>{{ stats?.congestedZones ?? 0 }}</strong>
+  </article>
+  <article>
+    <span>Incidents actifs</span>
+    <strong>{{ stats?.activeIncidents ?? 0 }}</strong>
+  </article>
+  <article>
+    <span>Densite moyenne</span>
+    <strong>{{ stats?.averageDensity ?? 0 }}%</strong>
+  </article>
+</section>

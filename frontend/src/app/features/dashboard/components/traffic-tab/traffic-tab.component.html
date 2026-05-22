@@ -1,0 +1,48 @@
+<div class="split-panel">
+  <p-card header="Nouvelle zone">
+    <form [formGroup]="zoneForm" (ngSubmit)="createZone.emit()" class="form-grid compact">
+      <input pInputText formControlName="name" placeholder="Nom" />
+      <input
+        pInputText
+        [ngModel]="zoneLocationQuery"
+        [ngModelOptions]="{ standalone: true }"
+        list="locationSuggestions"
+        placeholder="Lieu"
+        (ngModelChange)="locationQueryChange.emit({ target: 'zone', value: $event })"
+        (change)="emitLocationInput('zone', $event)"
+      />
+      <input pInputText type="number" formControlName="latitude" placeholder="Latitude" (change)="applyCoordinates.emit('zone')" />
+      <input pInputText type="number" formControlName="longitude" placeholder="Longitude" (change)="applyCoordinates.emit('zone')" />
+      <input pInputText type="number" formControlName="radiusMeters" placeholder="Rayon" />
+      <input pInputText type="number" formControlName="density" placeholder="Densite" />
+      <p-button type="submit" icon="pi pi-plus" label="Creer" [loading]="loading" />
+    </form>
+  </p-card>
+
+  <p-card header="Mesure densite">
+    <form [formGroup]="densityForm" (ngSubmit)="updateDensity.emit()" class="form-grid compact">
+      <p-select [options]="zoneOptions" formControlName="zoneId" appendTo="body" panelStyleClass="app-select-panel" />
+      <input pInputText type="number" formControlName="density" placeholder="Densite" />
+      <p-button type="submit" icon="pi pi-gauge" label="Mesurer" [loading]="loading" />
+    </form>
+  </p-card>
+</div>
+
+<p-table [value]="zones" [rows]="6" [paginator]="true">
+  <ng-template pTemplate="header">
+    <tr>
+      <th>Zone</th>
+      <th>Densite</th>
+      <th>Niveau</th>
+      <th>Rayon</th>
+    </tr>
+  </ng-template>
+  <ng-template pTemplate="body" let-zone>
+    <tr>
+      <td>{{ zone.name }}</td>
+      <td><p-progressbar [value]="zone.density" /></td>
+      <td><p-tag [value]="zone.level" [severity]="levelSeverity(zone.level)" /></td>
+      <td>{{ zone.radiusMeters }} m</td>
+    </tr>
+  </ng-template>
+</p-table>

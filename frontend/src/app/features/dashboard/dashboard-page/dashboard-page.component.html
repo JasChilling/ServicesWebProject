@@ -1,0 +1,110 @@
+<main class="dashboard-shell">
+  <app-dashboard-sidebar
+    [activeTab]="activeTab"
+    [userName]="api.user()?.name ?? ''"
+    (tabChange)="activeTab = $event"
+    (logoutRequested)="logout()"
+  />
+
+  <section class="dashboard-main">
+    <app-dashboard-topbar [role]="api.user()?.role ?? ''" (refreshRequested)="refreshAll()" />
+
+    <app-message-banner [text]="error" severity="error" />
+    <app-message-banner [text]="notice" severity="success" />
+
+    <app-stats-grid [stats]="stats" />
+
+    <section class="workspace">
+      <app-traffic-map
+        [incidents]="incidents"
+        [locationSuggestions]="locationSuggestions()"
+        [mapLocationQuery]="mapLocationQuery"
+        [notifications]="notifications"
+        [positions]="positions"
+        [zones]="zones"
+        (applyLocation)="applyMapLocationInput($event)"
+        (locationQueryChange)="updateMapLocationQuery($event)"
+        (pointSelected)="selectMapPoint($event)"
+      />
+
+      <p-tabs [(value)]="activeTab" class="data-tabs">
+        <p-tablist>
+          <p-tab value="overview">Overview</p-tab>
+          <p-tab value="vehicles">Vehicules</p-tab>
+          <p-tab value="traffic">Trafic</p-tab>
+          <p-tab value="incidents">Incidents</p-tab>
+          <p-tab value="notifications">Notifications</p-tab>
+        </p-tablist>
+
+        <p-tabpanels>
+          <p-tabpanel value="overview">
+            <app-overview-tab [zones]="zones" />
+          </p-tabpanel>
+
+          <p-tabpanel value="vehicles">
+            <app-vehicles-tab
+              [loading]="loading"
+              [positionForm]="positionForm"
+              [positionLocationQuery]="positionLocationQuery"
+              [positions]="positions"
+              [statusOptions]="statusOptions"
+              [vehicleForm]="vehicleForm"
+              [vehicleOptions]="vehicleOptions"
+              [vehicles]="vehicles"
+              (addVehicle)="addVehicle()"
+              (applyCoordinates)="applyFormCoordinates($event)"
+              (applyLocationInput)="applyLocationInput($event)"
+              (locationQueryChange)="onLocationQueryChange($event)"
+              (recordPosition)="recordPosition()"
+              (selectVehicle)="selectVehicle($event)"
+            />
+          </p-tabpanel>
+
+          <p-tabpanel value="traffic">
+            <app-traffic-tab
+              [densityForm]="densityForm"
+              [loading]="loading"
+              [zoneForm]="zoneForm"
+              [zoneLocationQuery]="zoneLocationQuery"
+              [zoneOptions]="zoneOptions"
+              [zones]="zones"
+              (applyCoordinates)="applyFormCoordinates($event)"
+              (applyLocationInput)="applyLocationInput($event)"
+              (createZone)="createZone()"
+              (locationQueryChange)="onLocationQueryChange($event)"
+              (updateDensity)="updateDensity()"
+            />
+          </p-tabpanel>
+
+          <p-tabpanel value="incidents">
+            <app-incidents-tab
+              [incidentForm]="incidentForm"
+              [incidentLocationQuery]="incidentLocationQuery"
+              [incidentStatusOptions]="incidentStatusOptions"
+              [incidentTypeOptions]="incidentTypeOptions"
+              [incidents]="incidents"
+              [loading]="loading"
+              [zoneOptions]="zoneOptions"
+              (applyCoordinates)="applyFormCoordinates($event)"
+              (applyLocationInput)="applyLocationInput($event)"
+              (declareIncident)="declareIncident()"
+              (locationQueryChange)="onLocationQueryChange($event)"
+              (updateStatus)="updateIncidentStatus($event)"
+            />
+          </p-tabpanel>
+
+          <p-tabpanel value="notifications">
+            <app-notifications-tab
+              [loading]="loading"
+              [notificationForm]="notificationForm"
+              [notifications]="notifications"
+              [userRole]="api.user()?.role ?? ''"
+              (markRead)="markRead($event)"
+              (sendNotification)="sendNotification()"
+            />
+          </p-tabpanel>
+        </p-tabpanels>
+      </p-tabs>
+    </section>
+  </section>
+</main>

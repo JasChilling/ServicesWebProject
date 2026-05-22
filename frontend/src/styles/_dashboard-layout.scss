@@ -1,0 +1,79 @@
+.dashboard-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 24px;
+  background: #161b22;
+  color: #fff;
+}
+
+.logo-mark {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 8px;
+  background: #0f766e;
+  font-weight: 900;
+}
+
+.sidebar h2 {
+  margin: 18px 0 4px;
+}
+
+.sidebar p {
+  margin: 0;
+  color: #aeb7c4;
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 8px;
+}
+
+.sidebar .p-button {
+  justify-content: flex-start;
+  color: #eef2f6;
+}
+
+.sidebar .p-button.active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.dashboard-main {
+  min-width: 0;
+  padding: 28px;
+}
+
+.topbar,
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.topbar h1,
+.panel-heading h3 {
+  margin: 4px 0 0;
+}
+
+.topbar h1 {
+  font-size: clamp(1.8rem, 3vw, 2.65rem);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

@@ -39,6 +39,8 @@ docker compose up --build
 - GraphQL: http://localhost:4000/graphql
 - Health: http://localhost:4000/health
 
+If Postman returns `ECONNREFUSED 127.0.0.1:4000`, the backend container is not reachable from the host yet. Start Docker Desktop, run `docker compose up --build` from the project root, and confirm `http://localhost:4000/health` returns `{"status":"ok",...}` before running the GraphQL requests.
+
 Seed users:
 
 - `admin@traffic.local` / `password`
@@ -92,4 +94,4 @@ npm run studio
 - Notification service: send/list/mark as read.
 - Bonus: Docker Compose, realtime Socket.IO updates, Angular dashboard, interactive map, unit tests.
 
-GraphQL examples are in [docs/graphql-queries.graphql](docs/graphql-queries.graphql), UML diagrams are in [docs/uml.md](docs/uml.md), and the Postman collection is in [postman/Traffic_GraphQL.postman_collection.json](postman/Traffic_GraphQL.postman_collection.json).
+GraphQL examples are in [docs/graphql-queries.graphql](docs/graphql-queries.graphql), UML diagrams are in [docs/uml.md](docs/uml.md), and the Docker-ready Postman collection is in [postman/Traffic_GraphQL.postman_collection.json](postman/Traffic_GraphQL.postman_collection.json).

@@ -1,0 +1,664 @@
+{
+  "info": {
+    "name": "Urban Traffic GraphQL",
+    "description": "Import this single collection after running `docker compose up --build`. It targets the Docker-exposed API on http://localhost:4000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "apiBaseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000/graphql"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "zoneId",
+      "value": ""
+    },
+    {
+      "key": "incidentId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Docker",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{apiBaseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Docker backend is reachable', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation Login($input: LoginInput!) { login(input: $input) { token user { id name email role } } }\",\"variables\":{\"input\":{\"email\":\"admin@traffic.local\",\"password\":\"password\"}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('admin login returns a token', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.login.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(json.data.login.user.role).to.eql('ADMIN');",
+                  "});",
+                  "if (json.data && json.data.login) {",
+                  "  pm.collectionVariables.set('token', json.data.login.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query Me { me { id name email role createdAt } }\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Dashboard Stats",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query Dashboard { stats { vehicles zones congestedZones activeIncidents unreadNotifications averageDensity } trafficZones { id name density level } }\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vehicles",
+      "item": [
+        {
+          "name": "List Vehicles",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query Vehicles { vehicles { id plateNumber type status description createdAt } }\"}"
+            }
+          }
+        },
+        {
+          "name": "Add Vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation AddVehicle($input: CreateVehicleInput!) { addVehicle(input: $input) { id plateNumber type status description } }\",\"variables\":{\"input\":{\"plateNumber\":\"PM-{{$randomUUID}}\",\"type\":\"Patrol\",\"status\":\"ACTIVE\",\"description\":\"Created by Postman Docker collection\"}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('vehicle is created', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.addVehicle.id).to.be.a('string');",
+                  "});",
+                  "if (json.data && json.data.addVehicle) {",
+                  "  pm.collectionVariables.set('vehicleId', json.data.addVehicle.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Vehicle Position",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation RecordPosition($input: RecordPositionInput!) { recordVehiclePosition(input: $input) { id vehicleId latitude longitude speed recordedAt } }\",\"variables\":{\"input\":{\"vehicleId\":\"{{vehicleId}}\",\"latitude\":36.8065,\"longitude\":10.1815,\"speed\":42}}}"
+            }
+          }
+        },
+        {
+          "name": "Vehicle Positions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query VehiclePositions($vehicleId: ID!) { vehiclePositions(vehicleId: $vehicleId) { id latitude longitude speed recordedAt } }\",\"variables\":{\"vehicleId\":\"{{vehicleId}}\"}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Traffic",
+      "item": [
+        {
+          "name": "List Traffic Zones",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query TrafficZones { trafficZones { id name latitude longitude radiusMeters density level createdAt } }\"}"
+            }
+          }
+        },
+        {
+          "name": "Create Traffic Zone",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation CreateTrafficZone($input: CreateTrafficZoneInput!) { createTrafficZone(input: $input) { id name density level } }\",\"variables\":{\"input\":{\"name\":\"Postman Zone {{$randomUUID}}\",\"latitude\":36.8065,\"longitude\":10.1815,\"radiusMeters\":500,\"density\":20}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('traffic zone is created', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.createTrafficZone.id).to.be.a('string');",
+                  "});",
+                  "if (json.data && json.data.createTrafficZone) {",
+                  "  pm.collectionVariables.set('zoneId', json.data.createTrafficZone.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Traffic Density",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation UpdateTrafficDensity($zoneId: ID!, $density: Int!) { updateTrafficDensity(zoneId: $zoneId, density: $density) { id name density level } }\",\"variables\":{\"zoneId\":\"{{zoneId}}\",\"density\":82}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('traffic density is updated to HIGH', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.updateTrafficDensity.id).to.eql(pm.collectionVariables.get('zoneId'));",
+                  "  pm.expect(json.data.updateTrafficDensity.density).to.eql(82);",
+                  "  pm.expect(json.data.updateTrafficDensity.level).to.eql('HIGH');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Congested Zones",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query CongestedZones { congestedZones { id name density level } }\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Incidents",
+      "item": [
+        {
+          "name": "List Incidents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query Incidents { incidents { id title type status description latitude longitude zoneId reportedBy createdAt updatedAt } }\"}"
+            }
+          }
+        },
+        {
+          "name": "Declare Incident",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation DeclareIncident($input: CreateIncidentInput!) { declareIncident(input: $input) { id title type status updatedAt } }\",\"variables\":{\"input\":{\"title\":\"Postman Incident {{$randomUUID}}\",\"type\":\"TRAFFIC_JAM\",\"description\":\"Created by Postman Docker collection.\",\"latitude\":36.8065,\"longitude\":10.1815}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('incident is declared', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.declareIncident.id).to.be.a('string');",
+                  "  pm.expect(json.data.declareIncident.status).to.eql('REPORTED');",
+                  "});",
+                  "if (json.data && json.data.declareIncident) {",
+                  "  pm.collectionVariables.set('incidentId', json.data.declareIncident.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Incident Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation UpdateIncidentStatus($id: ID!, $status: IncidentStatus!) { updateIncidentStatus(id: $id, status: $status) { id title status updatedAt } }\",\"variables\":{\"id\":\"{{incidentId}}\",\"status\":\"IN_PROGRESS\"}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('incident status is updated', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.updateIncidentStatus.id).to.eql(pm.collectionVariables.get('incidentId'));",
+                  "  pm.expect(json.data.updateIncidentStatus.status).to.eql('IN_PROGRESS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "In Progress Incidents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query InProgressIncidents { incidents(status: IN_PROGRESS) { id title status type } }\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query Notifications { notifications(unreadOnly: false) { id title message read createdAt } }\"}"
+            }
+          }
+        },
+        {
+          "name": "Send Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation SendNotification($input: SendNotificationInput!) { sendNotification(input: $input) { id title message read } }\",\"variables\":{\"input\":{\"title\":\"Postman Notification {{$randomUUID}}\",\"message\":\"Created by Postman Docker collection.\"}}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('notification is sent unread', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.sendNotification.id).to.be.a('string');",
+                  "  pm.expect(json.data.sendNotification.read).to.eql(false);",
+                  "});",
+                  "if (json.data && json.data.sendNotification) {",
+                  "  pm.collectionVariables.set('notificationId', json.data.sendNotification.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"mutation MarkNotificationRead($id: ID!) { markNotificationRead(id: $id) { id title read } }\",\"variables\":{\"id\":\"{{notificationId}}\"}}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('notification is marked as read', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.markNotificationRead.id).to.eql(pm.collectionVariables.get('notificationId'));",
+                  "  pm.expect(json.data.markNotificationRead.read).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Verification",
+      "item": [
+        {
+          "name": "Verify Updated Records",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"query\":\"query VerifyUpdates { trafficZones { id name density level } incidents(status: IN_PROGRESS) { id title status } notifications(unreadOnly: false) { id title read } }\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.test('updated records can be queried', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(json.errors, JSON.stringify(json.errors)).to.be.undefined;",
+                  "  pm.expect(json.data.trafficZones.some(function (zone) { return zone.id === pm.collectionVariables.get('zoneId') && zone.density === 82; })).to.eql(true);",
+                  "  pm.expect(json.data.incidents.some(function (incident) { return incident.id === pm.collectionVariables.get('incidentId') && incident.status === 'IN_PROGRESS'; })).to.eql(true);",
+                  "  pm.expect(json.data.notifications.some(function (notification) { return notification.id === pm.collectionVariables.get('notificationId') && notification.read === true; })).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

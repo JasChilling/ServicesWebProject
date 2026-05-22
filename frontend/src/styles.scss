@@ -225,6 +225,13 @@ textarea {
   padding: 16px;
 }
 
+.map-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 .map-canvas {
   height: 620px;
   margin-top: 14px;
@@ -279,6 +286,7 @@ textarea {
 }
 
 .form-grid.compact textarea,
+.form-grid.compact .span-all,
 .form-grid.compact .p-button {
   grid-column: 1 / -1;
 }
@@ -288,6 +296,7 @@ textarea {
 }
 
 .incident-form textarea,
+.incident-form .span-all,
 .incident-form .p-button {
   grid-column: 1 / -1;
 }
